@@ -36,7 +36,20 @@ function latido() { return plataforma_('_tareas', {}).corridas; }
 
 function espejar() {
   var t0 = Date.now(), hechas = [], salteadas = [];
+  // 1) Antes de copiar nada: lo que alguien escribió a mano en las pestañas que lo admiten viaja a la plataforma.
+  var m = subirEdicionesAMano_(t0);
+  Array.prototype.push.apply(salteadas, m.salteadas);
+  // 2) Plataforma → planilla.
   var pendientes = plataforma_('_espejo', { accion: 'pendientes' }).pendientes;
+  m.recopiar.forEach(function (x) {
+    if (!pendientes.some(function (p) { return p.libro === x.libro && p.hoja === x.hoja; })) pendientes.push({ libro: x.libro, hoja: x.hoja, idGoogle: x.idGoogle, manual: true });
+  });
+  var out = espejarPendientes_(pendientes, t0, hechas, salteadas);
+  if (m.subidas.length) out.a_mano = m.subidas;
+  return out;
+}
+
+function espejarPendientes_(pendientes, t0, hechas, salteadas) {
   for (var i = 0; i < pendientes.length; i++) {
     if (Date.now() - t0 > ESPEJO_TOPE_MS) { salteadas.push(pendientes[i].libro + '/' + pendientes[i].hoja + ' (sin tiempo)'); continue; }
     try {
@@ -62,6 +75,13 @@ function espejarHoja_(p, confirmar) {
   filas.forEach(function (f) { if (f.length > ancho) ancho = f.length; });
   var ss = SpreadsheetApp.openById(p.idGoogle);
   var sh = ss.getSheetByName(p.hoja) || ss.insertSheet(p.hoja);
+  var propsM = p.manual ? PropertiesService.getScriptProperties() : null, claveM = p.manual ? claveManual_(p) : '';
+  if (p.manual) {
+    // Si alguien la tocó desde que se miró (hace segundos), no se pisa: en la próxima pasada sube su cambio.
+    var antes = propsM.getProperty(claveM);
+    if (antes && antes !== 'escribiendo' && huellaManual_(leerHojaTipada_(sh).filas) !== antes) return false;
+    propsM.setProperty(claveM, 'escribiendo');     // si esta copia se corta a la mitad, la próxima la rehace entera
+  }
   if (filas.length && ancho) {
     // Hay planillas que no devuelven la misma fecha que se les escribe (ver corregirFechas_). Si ya se sabe que
     // esta es una de esas, las fechas se escriben corridas de entrada para que nunca se vean mal.
@@ -82,8 +102,62 @@ function espejarHoja_(p, confirmar) {
   var ultFila = sh.getLastRow(), ultCol = sh.getLastColumn();
   if (ultFila > filas.length && ultCol > 0) sh.getRange(filas.length + 1, 1, ultFila - filas.length, ultCol).clearContent();
   if (ultCol > ancho && filas.length) sh.getRange(1, ancho + 1, filas.length, ultCol - ancho).clearContent();
-  if (confirmar) plataforma_('_espejo', { accion: 'confirmar', libro: p.libro, hoja: p.hoja, version: version });
+  var cuerpo = { accion: 'confirmar', libro: p.libro, hoja: p.hoja, version: version };
+  if (p.manual) {
+    // Cómo quedó la pestaña en Google: es la referencia para reconocer después lo que toque una persona.
+    SpreadsheetApp.flush();
+    var quedo = leerHojaTipada_(sh).filas;
+    cuerpo.base = quedo;
+    if (confirmar) plataforma_('_espejo', cuerpo);
+    propsM.setProperty(claveM, huellaManual_(quedo));
+    return true;
+  }
+  if (confirmar) plataforma_('_espejo', cuerpo);
   return true;
+}
+
+// ───────────── Planilla de Google → plataforma (ediciones a mano) ─────────────
+
+function claveManual_(p) { return 'man:' + p.libro + ':' + p.hoja; }
+
+/** Huella del contenido de una pestaña. El valor calculado de las fórmulas no cuenta (cambia solo). */
+function huellaManual_(filas) {
+  var txt = filas.map(function (t) {
+    if (t.indexOf('"fx"') < 0) return t;
+    return JSON.stringify(JSON.parse(t).map(function (c) { return c && typeof c === 'object' && c.fx !== undefined ? { fx: c.fx } : c; }));
+  }).join(String.fromCharCode(10));
+  return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, txt, Utilities.Charset.UTF_8));
+}
+
+/**
+ * Mira las pestañas que admiten ediciones a mano. Si el contenido de una cambió respecto de lo último que dejó el
+ * espejo, lo manda a la plataforma, que decide: lo toma entero (si ella no cambió), mezcla celda por celda (si
+ * las dos cambiaron) o lo descarta (cambio a mano que no se puede mezclar). Devuelve qué subió y qué pestañas hay
+ * que volver a copiar aunque no figuren pendientes (las que no tienen referencia y las descartadas).
+ */
+function subirEdicionesAMano_(t0) {
+  var out = { subidas: [], recopiar: [], salteadas: [] }, lista;
+  try { lista = plataforma_('_espejo', { accion: 'manuales' }).manuales || []; } catch (e) { out.salteadas.push('ediciones a mano (' + e.message + ')'); return out; }
+  var props = PropertiesService.getScriptProperties(), libros = {};
+  for (var i = 0; i < lista.length; i++) {
+    var m = lista[i], nombre = m.libro + '/' + m.hoja;
+    if (Date.now() - t0 > ESPEJO_TOPE_MS / 2) { out.salteadas.push(nombre + ' (sin tiempo para mirar ediciones a mano)'); continue; }
+    try {
+      var guardada = props.getProperty(claveManual_(m));
+      if (!guardada || guardada === 'escribiendo') { out.recopiar.push(m); continue; }
+      var ss = libros[m.idGoogle] || (libros[m.idGoogle] = SpreadsheetApp.openById(m.idGoogle));
+      var sh = ss.getSheetByName(m.hoja);
+      if (!sh) { out.recopiar.push(m); continue; }
+      var t = leerHojaTipada_(sh), huella = huellaManual_(t.filas);
+      if (huella === guardada) continue;
+      if (JSON.stringify(t.filas).length > EXTERNO_MAX_BYTES) { out.salteadas.push(nombre + ' (edición a mano demasiado grande)'); continue; }
+      var r = plataforma_('_espejo', { accion: 'cargar_manual', libro: m.libro, hoja: m.hoja, filas: t.filas, meta: t.meta });
+      out.subidas.push(nombre + ' (' + r.resultado + ')');
+      props.setProperty(claveManual_(m), huella);      // ya está subido: si después se pisa, no es una edición nueva
+      if (r.resultado === 'descartada') out.recopiar.push(m);
+    } catch (e) { out.salteadas.push(nombre + ' (edición a mano: ' + e.message + ')'); }
+  }
+  return out;
 }
 
 /** Celda de la plataforma → valor para Sheets. Los textos que Sheets convertiría solo se fuerzan a texto. */
@@ -265,6 +339,6 @@ function sateliteInstalar_(url, clave, opciones) {
   ScriptApp.getProjectTriggers().forEach(function (t) { if (propias.indexOf(t.getHandlerFunction()) >= 0) ScriptApp.deleteTrigger(t); });
   ScriptApp.newTrigger('espejar').timeBased().everyMinutes(5).create();
   if (o.externos) ScriptApp.newTrigger('refrescarExternos').timeBased().everyMinutes(15).create();
-  if (o.latido) ScriptApp.newTrigger('latido').timeBased().everyMinutes(1).create();
+  if (o.latido) ScriptApp.newTrigger('latido').timeBased().everyMinutes(5).create();
   return ScriptApp.getProjectTriggers().map(function (t) { return t.getHandlerFunction(); });
 }
