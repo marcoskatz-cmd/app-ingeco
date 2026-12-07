@@ -16,7 +16,7 @@
  * saber quién está operando sin pedir nada.
  */
 (function () {
-  var BACKEND = 'https://script.google.com/macros/s/AKfycbx9NN1FfOQjUjfymLXrMyd2QM6l96HP0lxY6RC7_xKsbDlO0PnwdHbaMtag54VYFor0/exec';
+  var BACKEND = 'https://ingeco-plataforma.vercel.app/api/app';
   var APP = 'https://app.ingecosa.com.ar/';
   var HORAS = 12;
   var script = document.currentScript || (function () { var s = document.getElementsByTagName('script'); return s[s.length - 1]; })();
@@ -139,6 +139,12 @@
     // Síncrono a propósito: así el sistema no alcanza a mostrar nada antes de saber si puede.
     x.open('POST', BACKEND, false);
     x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8');
+    // Si el servidor contesta "ocupado" (503) un instante, se prueba una vez más antes de darlo por perdido.
+    try {
+      x.send(JSON.stringify({ accion: 'validar_ticket', payload: { ticket: ticket, modulo: MODULO } }));
+      if (x.status === 503 && !/"mantenimiento"\s*:\s*true/.test(x.responseText)) { x = new XMLHttpRequest(); x.open('POST', BACKEND, false); x.setRequestHeader('Content-Type', 'text/plain;charset=utf-8'); }
+      else { try { return JSON.parse(x.responseText); } catch (e0) { return { ok: false, error: 'No se pudo validar el acceso.' }; } }
+    } catch (e1) { return { ok: false, error: 'Sin conexión. Volvé a abrir desde la app INGECO.' }; }
     try { x.send(JSON.stringify({ accion: 'validar_ticket', payload: { ticket: ticket, modulo: MODULO } })); } catch (e) { return { ok: false, error: 'Sin conexión. Volvé a abrir desde la app.' }; }
     try { return JSON.parse(x.responseText); } catch (e) { return { ok: false, error: 'No se pudo validar el acceso.' }; }
   }

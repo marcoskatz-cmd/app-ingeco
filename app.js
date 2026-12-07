@@ -2,7 +2,7 @@
 'use strict';
 
 const CONFIG = {
-  BACKEND_URL: 'https://script.google.com/macros/s/AKfycbx9NN1FfOQjUjfymLXrMyd2QM6l96HP0lxY6RC7_xKsbDlO0PnwdHbaMtag54VYFor0/exec',
+  BACKEND_URL: 'https://ingeco-plataforma.vercel.app/api/app',
   GOOGLE_CLIENT_ID: '1080058000144-q7r1ncjmglg515j0a5rd2dhqu7bt0fpt.apps.googleusercontent.com',
   GOOGLE_HD: 'grupoingeco.com.ar',
   SHELL_URL: 'https://app.ingecosa.com.ar/',   // URL canónica registrada como redirect_uri en el cliente OAuth
@@ -34,6 +34,23 @@ const dispositivo = () => (navigator.userAgent.match(/\(([^)]+)\)/) || [, naviga
 const TIEMPO_API = { bot_preguntar: 150000, admin_importar: 120000, admin_exportar: 120000, com_crear: 90000, login_google: 40000 };
 const TIEMPO_API_DEF = 25000;
 
+const ACCIONES_LENTAS = ['bot_preguntar', 'ayuda'];
+
+/** Cartel fijo arriba cuando el servidor avisa que está en mantenimiento; se va solo cuando vuelve a responder. */
+function cartelMantenimiento(texto) {
+  let c = document.getElementById('cartel-mantenimiento');
+  if (!texto) { if (c) c.remove(); return; }
+  if (!c) {
+    c = document.createElement('div');
+    c.id = 'cartel-mantenimiento';
+    c.setAttribute('role', 'status');
+    c.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:9999;padding:12px 16px;padding-top:calc(12px + env(safe-area-inset-top));' +
+      'background:#12305c;color:#fff;font:600 15px/1.35 system-ui,sans-serif;text-align:center;box-shadow:0 2px 10px rgba(0,0,0,.25)';
+    document.body.appendChild(c);
+  }
+  c.textContent = '🛠 ' + texto;
+}
+
 async function api(accion, payload, opts) {
   opts = opts || {};
   if (!opts.silencioso) mostrarCargando(true);
@@ -42,14 +59,20 @@ async function api(accion, payload, opts) {
   const timer = ctrl ? setTimeout(() => ctrl.abort(), TIEMPO_API[accion] || TIEMPO_API_DEF) : null;
   let tipo = 'red', detalle = '';
   try {
-    const r = await fetch(CONFIG.BACKEND_URL, {
+    // Las preguntas al bot pueden tardar un minuto: van a una dirección aparte para no frenar al resto.
+    const url = CONFIG.BACKEND_URL + (ACCIONES_LENTAS.indexOf(accion) >= 0 ? '-lento' : '');
+    const pedir = () => fetch(url, {
       method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ accion, token: S.token, payload: payload || {} }),
       signal: ctrl ? ctrl.signal : undefined
     });
+    let r = await pedir();
     tipo = 'respuesta';
+    let j = await r.json();   // una página de error (HTML) cae al catch como 'respuesta'
+    // "El sistema está ocupado" (503) dura un instante: se prueba una vez más antes de mostrar el error.
+    if (r.status === 503 && j && !j.mantenimiento) { await new Promise(ok => setTimeout(ok, 1200)); r = await pedir(); j = await r.json(); }
     if (!r.ok) detalle = 'HTTP ' + r.status;
-    const j = await r.json();   // una página de error de Google (HTML) cae al catch como 'respuesta'
+    cartelMantenimiento(j && j.mantenimiento ? j.error : '');
     if (j.relogin) { cerrarSesionLocal(); mostrarVista('login'); toast(j.error, 'mal'); }
     if (accion !== 'reportar_fallas') enviarFallasPendientes();
     return j;
