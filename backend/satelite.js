@@ -283,7 +283,11 @@ function refrescarExternos() {
   for (var i = 0; i < lista.length; i++) {
     var x = lista[i], ss;
     if (Date.now() - t0 > ESPEJO_TOPE_MS) { fallas.push(x.libro + ' (sin tiempo)'); continue; }
+    // Planillas que alcanza con traer cada tanto (cadaMin): si todavía no les toca, se saltean sin abrirlas.
+    var claveT = 'ext_t:' + x.libro;
+    if (x.cadaMin && Date.now() - Number(props.getProperty(claveT) || 0) < x.cadaMin * 60000 - 60000) { iguales++; continue; }
     try { ss = SpreadsheetApp.openById(x.idGoogle); } catch (e) { fallas.push(x.libro + ' (no se pudo abrir: ' + e.message + ')'); continue; }
+    if (x.cadaMin) props.setProperty(claveT, String(Date.now()));
     var hojas = ss.getSheets();
     for (var k = 0; k < hojas.length; k++) {
       var sh = hojas[k], nombre = sh.getName();

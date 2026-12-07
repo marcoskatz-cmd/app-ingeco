@@ -10,7 +10,7 @@
  *   clave_unica: 'pedido-12', dias_unica: 30                            // opcional: no repetir el mismo aviso
  * });
  */
-var APP_INGECO_BACKEND_ = 'https://script.google.com/macros/s/AKfycbx9NN1FfOQjUjfymLXrMyd2QM6l96HP0lxY6RC7_xKsbDlO0PnwdHbaMtag54VYFor0/exec';
+var APP_INGECO_BACKEND_ = 'https://ingeco-plataforma.vercel.app/api/app';
 
 function notificarAppIngeco_(modulo, aviso) {
   try {

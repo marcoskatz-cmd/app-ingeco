@@ -122,3 +122,20 @@ POST <exec> {"accion":"notificar","clave_sistema":"…","modulo":"INGECOV","dest
              "tipo":"vencimiento_doc","titulo":"…","cuerpo":"…","url_destino":"https://…","prioridad":"normal|critica"}
   → {ok, avisos:[{legajo, id, canales}]}
 ```
+
+## Desde el 7-dic-2026: el backend corre sobre la plataforma nueva
+
+El shell y `guard.js` llaman a `https://ingeco-plataforma.vercel.app/api/app` (repo `ingeco-plataforma`, carpeta
+`sistemas/app`). El proyecto de Apps Script quedó con dos archivos: `backend/Code.js` (**reenvío**: la dirección
+vieja `/exec` le pasa todo a la plataforma, así los sistemas que no se migraron y los celulares con la app vieja
+guardada siguen andando) y `backend/satelite.js` (la copia de la plataforma hacia las planillas de Google).
+
+- **No volver a subir el backend viejo con clasp.** Está en `backend/anterior/` (versión 61).
+- Los cambios de lógica del backend se hacen en `ingeco-plataforma/sistemas/app/`.
+- La planilla APP_INGECO se copia sola cada 5 minutos; USUARIOS, MODULOS, PERMISOS, AREAS, OBRAS e INSTRUCTIVOS
+  se pueden seguir editando a mano.
+- Las tareas (resumen diario, limpieza de sesiones, avisos programados, archivo anual) corren en la plataforma;
+  los disparadores viejos de este proyecto llaman a funciones vacías.
+- El shell se publica igual que antes: `git subtree push --prefix shell origin gh-pages`.
+- Volver atrás: `clasp deploy -i AKfycbx9NN1FfOQjUjfymLXrMyd2QM6l96HP0lxY6RC7_xKsbDlO0PnwdHbaMtag54VYFor0 -V 61`,
+  volver a subir el backend de `backend/anterior/` y reponer la URL en `shell/app.js` y `shell/guard.js`.
