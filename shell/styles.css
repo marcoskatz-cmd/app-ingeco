@@ -279,10 +279,10 @@ body.modo-lector .toast { bottom: 24px; }
   #modulo-frame { height: calc(100vh - var(--barra-h)); background: var(--fondo); }
   body.en-modulo .barra { border-bottom-color: var(--linea); }
   body.en-modulo #contenido { background: var(--fondo); }
-  /* Sistema abierto: sin el menú de la App, a todo el ancho. */
-  body.en-modulo #app { padding-left: 0; }
-  body.en-modulo .modal { padding-left: 0; }
-  body.en-modulo .toast { left: 50%; }
+  /* Sistema a pantalla completa (PANTALLA_COMPLETA en app.js): sin el menú de la App. */
+  body.modulo-lleno #app { padding-left: 0; }
+  body.modulo-lleno .modal { padding-left: 0; }
+  body.modulo-lleno .toast { left: 50%; }
   .toast { bottom: 28px; left: calc(50% + var(--nav-w) / 2); }
   .modal { padding-left: var(--nav-w); }
   .tile, .aviso, .feed-item, .guia summary, .hoy { cursor: pointer; }
