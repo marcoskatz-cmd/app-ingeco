@@ -185,7 +185,8 @@ function mostrarVista(v) {
   document.body.classList.toggle('modo-lector', v === 'lector');
   document.body.classList.toggle('en-inicio', v === 'inicio');
   document.body.classList.toggle('en-modulo', v === 'modulo');
-  $('nav').hidden = v === 'lector' || (v === 'modulo' && !matchMedia('(min-width: 900px)').matches);
+  // Un sistema abierto ocupa toda la pantalla: se vuelve con la flecha de arriba.
+  $('nav').hidden = v === 'lector' || v === 'modulo';
   if (S.perfil) { $('nav-enviar').hidden = !S.perfil.modulos.some(m => m.codigo === 'AVISOS'); $('nav-admin').hidden = !S.perfil.es_admin; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activa', b.dataset.nav === '#' + v));
   if (titulos[v]) $('barra-titulo').textContent = titulos[v];
