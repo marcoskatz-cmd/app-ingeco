@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="ingeco.css?v=2">
-<link rel="stylesheet" href="styles.css?v=26">
+<link rel="stylesheet" href="styles.css?v=27">
 </head>
 <body>
 
@@ -124,6 +124,7 @@
         <button data-tab="instructivos">Instructivos</button>
         <button data-tab="areas">Áreas y obras</button>
         <button data-tab="bot">Bot</button>
+        <button data-tab="uso">Uso</button>
         <button data-tab="aviso">Aviso rápido</button>
       </nav>
 
@@ -164,6 +165,11 @@
 
       <div id="tab-bot" class="tab" hidden>
         <div id="admin-bot"></div>
+      </div>
+
+      <div id="tab-uso" class="tab" hidden>
+        <div class="fila-acciones"><select id="uso-dias"><option value="30">Últimos 30 días</option><option value="90">Últimos 90 días</option><option value="0" selected>Desde el principio</option></select></div>
+        <div id="admin-uso"></div>
       </div>
 
       <div id="tab-aviso" class="tab" hidden>
@@ -208,7 +214,7 @@
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="ingeco.js?v=2"></script>
-<script src="app.js?v=32"></script>
+<script src="app.js?v=33"></script>
 <script src="ingebot.js?v=3"></script>
 </body>
 </html>
