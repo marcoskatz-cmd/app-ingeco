@@ -470,6 +470,11 @@ const tkPool = {};
 function contarUso(cod) {
   try { const u = JSON.parse(localStorage.getItem('ingeco_uso') || '{}'); u[cod] = (u[cod] || 0) + 1; localStorage.setItem('ingeco_uso', JSON.stringify(u)); } catch (e) { }
 }
+// Cada apertura queda registrada en el servidor (hoja ENTRADAS) para saber cuánto se usa cada sistema.
+// No se espera la respuesta: si falla, el sistema abre igual.
+function registrarEntrada(cod, origen) {
+  if (S.token) api('entrada', { modulo: cod, origen, dispositivo: dispositivo() }, { silencioso: true });
+}
 function modulosFrecuentes() {
   let u = {}; try { u = JSON.parse(localStorage.getItem('ingeco_uso') || '{}'); } catch (e) { }
   return ((S.perfil && S.perfil.modulos) || []).filter(m => m.url && u[m.codigo]).sort((a, b) => u[b.codigo] - u[a.codigo]).slice(0, 3).map(m => m.codigo);
@@ -512,6 +517,7 @@ async function abrirModulo(codigo, extra) {
   if (!m) { toast('No tenés acceso a ese módulo. Pedíselo a Marcos.', 'mal'); return irA('#inicio'); }
   if (!m.url) { toast('Ese módulo todavía no está conectado.', 'mal'); return irA('#inicio'); }
   contarUso(m.codigo);
+  registrarEntrada(m.codigo, extra ? 'link' : 'inicio');
   // Con pase firmado el sistema abre sin esperar al servidor. El ticket precargado, si hay, va también
   // (lo usan Compras, Ropa y cualquier sistema que todavía tenga el guard.js anterior).
   const pase = paseSirve(m) ? S.perfil.pase : '';
@@ -614,6 +620,7 @@ async function abrirDestino(a) {
   if (u.startsWith('#')) return irA(u);
   const m = S.perfil.modulos.find(x => x.codigo === a.modulo);
   if (!m) { window.open(u, '_blank'); return; }
+  registrarEntrada(m.codigo, 'aviso');
   const tk = await ticketPara(m.codigo); if (!tk) return;
   const urlConToken = x => urlConTicket(x, tk);
   if (m.tipo !== 'link' && !/script\.google\.com/.test(u)) {
@@ -736,8 +743,8 @@ async function verAdmin() {
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { S.admin.tab = b.dataset.tab; pintarTabAdmin(); });
 function pintarTabAdmin() {
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('activa', b.dataset.tab === S.admin.tab));
-  ['personas', 'modulos', 'instructivos', 'areas', 'bot', 'aviso'].forEach(t => $('tab-' + t).hidden = t !== S.admin.tab);
-  ({ personas: pintarGrilla, modulos: pintarModulosAdmin, instructivos: pintarInstructivos, areas: pintarAreas, bot: pintarBot, aviso: pintarFormAviso })[S.admin.tab]();
+  ['personas', 'modulos', 'instructivos', 'areas', 'bot', 'uso', 'aviso'].forEach(t => $('tab-' + t).hidden = t !== S.admin.tab);
+  ({ personas: pintarGrilla, modulos: pintarModulosAdmin, instructivos: pintarInstructivos, areas: pintarAreas, bot: pintarBot, uso: pintarUso, aviso: pintarFormAviso })[S.admin.tab]();
 }
 
 // — Personas: grilla legajo × módulo —
@@ -1012,6 +1019,22 @@ async function pintarBot() {
     ${r.mal_valoradas.length ? '<h3>Respuestas que no sirvieron</h3><div class="lista">' + r.mal_valoradas.map(c => `<div class="item"><div class="t">${esc(c.pregunta)}</div><div class="d">${esc(c.respuesta)}</div><small>${esc(nombre(c.legajo))} · ${esc(c.modulo || 'inicio')} · ${new Date(c.fecha).toLocaleDateString('es-AR')}</small></div>`).join('') + '</div>' : ''}
     <h3 style="margin-top:16px">Últimas consultas</h3><div class="lista">${r.ultimas.map(c => `<div class="item"><div class="t">${esc(c.pregunta)}</div><small>${esc(nombre(c.legajo))} · ${esc(c.modulo || 'inicio')} · ${new Date(c.fecha).toLocaleString('es-AR')} ${c.util ? '· ' + (String(c.util).startsWith('s') ? '👍' : '👎') : ''}</small></div>`).join('') || '<p class="vacio">Sin consultas todavía.</p>'}</div>`;
 }
+
+// — Uso: cuántas veces se entra a cada sistema (hoja ENTRADAS, desde el 19-dic-2026) —
+async function pintarUso() {
+  const sel = $('uso-dias');
+  const r = await api('admin_entradas', { dias: Number(sel.value) || 0 }); if (!r.ok) return toast(r.error, 'mal');
+  const n = x => Number(x).toLocaleString('es-AR');
+  const mes = m => { const [a, b] = m.split('-'); return ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'][b - 1] + ' ' + a.slice(2); };
+  const tabla = (cab, filas) => `<div class="grilla-wrap" style="margin-bottom:16px"><table class="grilla tabla-uso"><thead><tr>${cab.map(c => `<th>${c}</th>`).join('')}</tr></thead><tbody>${filas.join('')}</tbody></table></div>`;
+  $('admin-uso').innerHTML = !r.total ? '<p class="vacio">Todavía no hay entradas registradas en este período. Se cuentan desde el 19-dic-2026.</p>' : `
+    <div class="kpis"><div class="kpi"><b>${n(r.total)}</b><span>entradas</span></div><div class="kpi"><b>${n(r.personas)}</b><span>personas</span></div><div class="kpi"><b>${n(r.por_modulo.length)}</b><span>sistemas usados</span></div></div>
+    <p class="sub">Desde el ${new Date(r.desde).toLocaleDateString('es-AR')}.</p>
+    <h3>Por sistema</h3>${tabla(['Sistema', 'Entradas', 'Personas'], r.por_modulo.map(m => `<tr><td>${esc(m.nombre)}</td><td>${n(m.entradas)}</td><td>${n(m.personas)}</td></tr>`))}
+    <h3>Por persona</h3>${tabla(['Persona', 'Entradas', 'Sistemas'], r.por_persona.map(p => `<tr><td>${esc(p.nombre)}</td><td>${n(p.entradas)}</td><td>${n(p.sistemas)}</td></tr>`))}
+    <h3>Por mes</h3>${tabla(['Mes', 'Entradas', 'Personas'], r.por_mes.map(m => `<tr><td>${mes(m.mes)}</td><td>${n(m.entradas)}</td><td>${n(m.personas)}</td></tr>`))}`;
+}
+$('uso-dias').onchange = pintarUso;
 
 // — Enviar aviso —
 function pintarFormAviso() {
