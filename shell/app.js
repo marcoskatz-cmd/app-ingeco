@@ -173,8 +173,9 @@ function confirmar(titulo, texto, textoBoton, peligro) {
 
 const VISTAS = ['login', 'inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector'];
 // Sistemas que en la compu se abren a pantalla completa, sin el menú de la App.
-const PANTALLA_COMPLETA = new Set(['COMPRAS_TERMINAL', 'PEDIDOS_TERMINAL']);
-const esPantallaCompleta = m => !!m && (PANTALLA_COMPLETA.has(m.codigo) || /compras-terminal\./.test(m.url || ''));
+// MANTENIMIENTO (21-dic-2026): el panel tiene su propio menú lateral y se veía con dos barras.
+const PANTALLA_COMPLETA = new Set(['COMPRAS_TERMINAL', 'PEDIDOS_TERMINAL', 'MANTENIMIENTO']);
+const esPantallaCompleta = m => !!m && (PANTALLA_COMPLETA.has(m.codigo) || /compras-terminal\.|mantenimiento\.ingecosa|\/mantenimiento\//.test(m.url || ''));
 function mostrarVista(v) {
   const enApp = ['inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector'].includes(v);
   $('app').hidden = !enApp;
@@ -188,7 +189,7 @@ function mostrarVista(v) {
   document.body.classList.toggle('modo-lector', v === 'lector');
   document.body.classList.toggle('en-inicio', v === 'inicio');
   document.body.classList.toggle('en-modulo', v === 'modulo');
-  // En la compu, Pedidos Terminal ocupa toda la pantalla (tiene su propio menú): se vuelve con la flecha de arriba.
+  // En la compu, Pedidos Terminal y el panel de mantenimiento ocupan toda la pantalla (tiene su propio menú): se vuelve con la flecha de arriba.
   const lleno = v === 'modulo' && esPantallaCompleta(S.moduloActual);
   document.body.classList.toggle('modulo-lleno', lleno);
   $('nav').hidden = v === 'lector' || lleno || (v === 'modulo' && !matchMedia('(min-width: 900px)').matches);
