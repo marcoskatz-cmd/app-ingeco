@@ -171,13 +171,13 @@ function confirmar(titulo, texto, textoBoton, peligro) {
   });
 }
 
-const VISTAS = ['login', 'inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector'];
+const VISTAS = ['login', 'inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector', 'desarrollo'];
 // Sistemas que en la compu se abren a pantalla completa, sin el menú de la App.
 // MANTENIMIENTO (21-dic-2026): el panel tiene su propio menú lateral y se veía con dos barras.
 const PANTALLA_COMPLETA = new Set(['COMPRAS_TERMINAL', 'PEDIDOS_TERMINAL', 'MANTENIMIENTO']);
 const esPantallaCompleta = m => !!m && (PANTALLA_COMPLETA.has(m.codigo) || /compras-terminal\.|mantenimiento\.ingecosa|\/mantenimiento\//.test(m.url || ''));
 function mostrarVista(v) {
-  const enApp = ['inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector'].includes(v);
+  const enApp = ['inicio', 'modulo', 'bandeja', 'ayuda', 'admin', 'avisos', 'lector', 'desarrollo'].includes(v);
   $('app').hidden = !enApp;
   const cambiar = () => VISTAS.forEach(x => { $('v-' + x).hidden = x !== v; });
   if (document.startViewTransition && !document.querySelector('#v-' + v + ':not([hidden])') && enApp) { const vt = document.startViewTransition(cambiar); [vt.ready, vt.finished, vt.updateCallbackDone].forEach(pr => pr.catch(() => {})); } else cambiar();
@@ -185,7 +185,7 @@ function mostrarVista(v) {
   $('btn-consultar').hidden = true;
   $('btn-refrescar').hidden = !['inicio', 'bandeja', 'lector', 'avisos'].includes(v);
   if (v !== 'modulo') { $('modulo-frame').src = 'about:blank'; S.moduloActual = null; }
-  const titulos = { inicio: 'INGECO', bandeja: 'Avisos', ayuda: 'Ayuda', admin: 'Administración', avisos: 'Enviar avisos', lector: 'Avisos INGECO' };
+  const titulos = { inicio: 'INGECO', bandeja: 'Avisos', ayuda: 'Ayuda', admin: 'Administración', avisos: 'Enviar avisos', lector: 'Avisos INGECO', desarrollo: 'En desarrollo' };
   document.body.classList.toggle('modo-lector', v === 'lector');
   document.body.classList.toggle('en-inicio', v === 'inicio');
   document.body.classList.toggle('en-modulo', v === 'modulo');
@@ -193,7 +193,7 @@ function mostrarVista(v) {
   const lleno = v === 'modulo' && esPantallaCompleta(S.moduloActual);
   document.body.classList.toggle('modulo-lleno', lleno);
   $('nav').hidden = v === 'lector' || lleno || (v === 'modulo' && !matchMedia('(min-width: 900px)').matches);
-  if (S.perfil) { $('nav-enviar').hidden = !S.perfil.modulos.some(m => m.codigo === 'AVISOS'); $('nav-admin').hidden = !S.perfil.es_admin; }
+  if (S.perfil) { $('nav-enviar').hidden = !S.perfil.modulos.some(m => m.codigo === 'AVISOS'); $('nav-admin').hidden = !S.perfil.es_admin; $('nav-dev').hidden = !S.perfil.desarrollador; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activa', b.dataset.nav === '#' + v));
   if (titulos[v]) $('barra-titulo').textContent = titulos[v];
   if (v === 'login') { $('login-error').textContent = ''; iniciarGoogle(); }
@@ -224,11 +224,13 @@ function enrutar() {
     case 'ayuda': verAyuda(arg ? decodeURIComponent(arg) : (S.moduloActual && S.moduloActual.codigo)); break;
     case 'admin': if (S.perfil.es_admin) verAdmin(); else irA('#inicio'); break;
     case 'avisos': verAvisos(arg ? decodeURIComponent(arg) : null); break;
+    case 'desarrollo': if (S.perfil.desarrollador) verDesarrollo(); else irA('#inicio'); break;
     default: verInicio();
   }
 }
 window.addEventListener('hashchange', enrutar);
-$('btn-volver').onclick = () => irA('#inicio');
+// Desde una app en desarrollo, la flecha vuelve a su pestaña.
+$('btn-volver').onclick = () => irA(S.moduloActual && S.moduloActual.etapa === 'desarrollo' ? '#desarrollo' : '#inicio');
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { vibrar(); irA(b.dataset.nav); });
 $('btn-refrescar').onclick = async () => { vibrar(); const b = $('btn-refrescar'); b.style.transform = 'rotate(360deg)'; b.style.transition = 'transform .5s'; setTimeout(() => { b.style.transition = ''; b.style.transform = ''; }, 500); if (S.token) await refrescar(false); else if (S.lectorToken) verLector(); };
 function vibrar() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { } }
@@ -275,7 +277,7 @@ async function procesarRetornoGoogle() {
 
 function guardarPerfil(r) {
   S.perfil = {
-    legajo: r.legajo, nombre_visible: r.nombre_visible, sector: r.sector, modulos: r.modulos || [], es_admin: !!r.es_admin, bot: r.bot || { habilitado: false },
+    legajo: r.legajo, nombre_visible: r.nombre_visible, sector: r.sector, modulos: r.modulos || [], es_admin: !!r.es_admin, desarrollador: !!r.desarrollador, bot: r.bot || { habilitado: false },
     pase: r.pase || '', pase_exp: r.pase_exp || 0
   };
   localStorage.setItem('ingeco_perfil', JSON.stringify(S.perfil));
@@ -322,6 +324,7 @@ async function refrescar(silencioso) {
   if (!$('v-bandeja').hidden) verBandeja();
   pintarOffline(!!b.offline, b.tipo_falla);
   if (!silencioso && b.offline) toast(b.error, 'mal');
+  if (!$('v-desarrollo').hidden) verDesarrollo();
 }
 
 function pintarCampana() {
@@ -416,7 +419,8 @@ function verInicio() {
     pend.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4"/></svg><div><b>${r.pendientes.length} aviso${r.pendientes.length > 1 ? 's' : ''} para aprobar</b><br><small>${esc(r.pendientes[0].emisor)}: ${esc(r.pendientes[0].titulo)}</small></div><span style="margin-left:auto;font-size:1.3rem;opacity:.6">›</span>`;
     pend.onclick = () => irA('#avisos/' + encodeURIComponent(r.pendientes[0].id));
   });
-  const mods = p.modulos.filter(m => m.codigo !== 'ADMIN' && m.codigo !== 'AVISOS' && m.codigo !== 'BOT');
+  // Las apps en desarrollo no van en Inicio: viven en su pestaña hasta que pasan a oficial.
+  const mods = p.modulos.filter(m => m.codigo !== 'ADMIN' && m.codigo !== 'AVISOS' && m.codigo !== 'BOT' && m.etapa !== 'desarrollo');
   const grupos = [MARCAS[2], MARCAS[0], MARCAS[1]].map(mk => ({ mk, mods: mods.filter(m => marcaDe(m) === mk) })).filter(g => g.mods.length);
   $('tarjetas').innerHTML = grupos.map(g => `
     <div class="marca ${g.mk.id}"><img src="${g.mk.logo}" alt="${esc(g.mk.nombre)}"></div>
@@ -437,6 +441,58 @@ function verInicio() {
   $('banner-instalar').hidden = !(S.instalarEvt || esIosSinInstalar()) || localStorage.getItem('ingeco_instalar_cerrado') === '1';
   if (esIosSinInstalar()) { $('instalar-texto').textContent = 'En iPhone: tocá Compartir y después "Agregar a inicio".'; $('btn-instalar').hidden = true; }
 }
+
+// ───────────────────────── En desarrollo (solo quien desarrolla) ─────────────────────────
+// Las apps con etapa "desarrollo" las ve solo perfil.desarrollador (lo decide el servidor) y se abren como
+// cualquier módulo. "Pasar a oficial" les saca la etapa: pasan a Inicio para quien tenga el tilde en Admin.
+const SVG_I = d => `<svg class="i" viewBox="0 0 24 24">${d}</svg>`;
+function hostDe(url) { try { return new URL(url).host; } catch (e) { return url || 'sin dirección'; } }
+function verDesarrollo() {
+  mostrarVista('desarrollo');
+  const devs = S.perfil.modulos.filter(m => m.etapa === 'desarrollo');
+  $('dev-vacio').hidden = devs.length > 0;
+  $('dev-lista').innerHTML = devs.map(m => `
+    <div class="dev-app" data-cod="${esc(m.codigo)}">
+      <button class="cab" data-abrir type="button">
+        <span class="ico ${colorDe(m)}">${iconoDe(m)}</span>
+        <span class="txt"><b>${esc(m.nombre)}</b><small>${esc(m.descripcion_corta || hostDe(m.url))}</small><span class="dev-chip">En desarrollo</span></span>
+      </button>
+      <div class="acciones">
+        <button class="primario abrir" data-abrir type="button">${SVG_I('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>')}Abrir</button>
+        <button class="secundario" data-oficial type="button">${SVG_I('<path d="M5 12l5 5L20 7"/>')}Pasar a oficial</button>
+        <button class="secundario" data-sacar type="button">${SVG_I('<path d="M6 6l12 12M18 6L6 18"/>')}Sacar</button>
+      </div>
+    </div>`).join('');
+  $('dev-lista').querySelectorAll('.dev-app').forEach(el => {
+    const m = devs.find(x => x.codigo === el.dataset.cod);
+    el.querySelectorAll('[data-abrir]').forEach(b => b.onclick = () => { vibrar(); irA('#modulo/' + encodeURIComponent(m.codigo)); });
+    el.querySelector('[data-oficial]').onclick = async () => {
+      if (!await confirmar('Pasar a oficial', `${m.nombre} sale de "En desarrollo" y aparece en Inicio. Vos la seguís viendo; al resto le das acceso con el tilde en Admin → Personas.`, 'Pasar a oficial')) return;
+      const r = await api('dev_oficial', { codigo: m.codigo }); if (!r.ok) return toast(r.error, 'mal');
+      toast(m.nombre + ' ya es oficial', 'ok'); await refrescar(true); verDesarrollo();
+    };
+    el.querySelector('[data-sacar]').onclick = async () => {
+      if (!await confirmar('Sacar de En desarrollo', `${m.nombre} deja de aparecer acá. No se borra nada: la podés volver a sumar con la misma dirección.`, 'Sacar')) return;
+      const r = await api('dev_sacar', { codigo: m.codigo }); if (!r.ok) return toast(r.error, 'mal');
+      toast('Listo', 'ok'); await refrescar(true); verDesarrollo();
+    };
+  });
+}
+$('btn-dev-sumar').onclick = () => modal(`<h3>Sumar una app en desarrollo</h3><form id="f-dev" class="form">
+    <label class="campo"><span>Nombre</span><input id="d-nombre" required placeholder="Ej.: Administración INGECO"></label>
+    <label class="campo"><span>Dirección de la app</span><input id="d-url" type="url" inputmode="url" required placeholder="https://…"></label>
+    <label class="campo"><span>Para qué sirve (opcional)</span><input id="d-desc"></label>
+    <label class="campo"><span>Cómo se abre</span><select id="d-tipo"><option value="iframe">Dentro de la App</option><option value="link">En una pestaña aparte (si dentro no carga)</option></select></label>
+    <div class="modal-acciones"><button type="button" class="secundario" id="d-cancelar">Cancelar</button><button type="submit" class="primario">Sumar</button></div></form>`,
+  c => {
+    c.querySelector('#d-cancelar').onclick = cerrarModal;
+    c.querySelector('#f-dev').onsubmit = async e => {
+      e.preventDefault();
+      const r = await api('dev_sumar', { nombre: c.querySelector('#d-nombre').value, url: c.querySelector('#d-url').value.trim(), descripcion_corta: c.querySelector('#d-desc').value, tipo: c.querySelector('#d-tipo').value });
+      if (!r.ok) return toast(r.error, 'mal');
+      cerrarModal(); toast('App sumada a En desarrollo', 'ok'); await refrescar(true); verDesarrollo();
+    };
+  });
 
 // ───────────────────────── Módulo ─────────────────────────
 function conExtra(url, extra) {

@@ -352,3 +352,22 @@ body.modo-lector .toast { bottom: 24px; }
 .ib-form input { border-radius: 999px; }
 .ib-form button { width: 48px; min-width: 48px; height: 48px; padding: 0; border-radius: 50%; }
 .tabla-uso td:not(:first-child), .tabla-uso th:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ── En desarrollo (21-dic-2026): solo para quien desarrolla. Ámbar = "en obra"; siempre con texto, nunca solo color. ── */
+.dev-intro { display: flex; gap: 12px; align-items: flex-start; background: var(--ambar-suave); border-radius: var(--radio); padding: 14px 16px; color: var(--texto); font-size: .93rem; line-height: 1.4; margin-bottom: 16px; }
+.dev-intro .i { flex: none; width: 26px; height: 26px; color: #8a5a00; margin-top: 2px; }
+.dev-lista { display: flex; flex-direction: column; gap: 12px; }
+.dev-app { background: var(--superficie); border: 1px solid var(--linea); border-left: 4px solid var(--ambar); border-radius: var(--radio); padding: 14px; }
+.dev-app .cab { display: flex; gap: 12px; align-items: center; background: none; border: none; padding: 0; width: 100%; text-align: left; color: inherit; min-height: 0; }
+.dev-app .ico { flex: none; width: 48px; height: 48px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: #fff; background: var(--c, var(--azul)); }
+.dev-app .ico svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.dev-app .txt { flex: 1; min-width: 0; }
+.dev-app .txt b { display: block; font-size: 1.05rem; font-weight: 600; }
+.dev-app .txt small { display: block; color: var(--texto-2); font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dev-chip { display: inline-block; font-family: var(--display); font-size: .66rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #8a5a00; background: var(--ambar-suave); border-radius: 6px; padding: 2px 7px; margin-top: 4px; }
+.dev-app .acciones { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+.dev-app .acciones .abrir { grid-column: 1 / -1; }
+.dev-app .acciones button { display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
+.dev-app .acciones .i { width: 18px; height: 18px; }
+.dev-sumar { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin-top: 18px; }
+.dev-sumar .i { width: 20px; height: 20px; }
