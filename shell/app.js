@@ -286,14 +286,15 @@ function guardarPerfil(r) {
   if (window.IngeBot) IngeBot.iniciar(S.perfil);
 }
 function cerrarSesionLocal() {
-  S.token = ''; S.perfil = null; S.avisos = [];
+  S.token = ''; S.perfil = null; S.avisos = []; S.sinLeer = {}; S.totalSinLeer = 0;
   localStorage.removeItem('ingeco_token'); localStorage.removeItem('ingeco_perfil');
+  localStorage.removeItem('ingeco_bandeja');   // si no, la próxima persona que entra en este equipo ve estos avisos
   clearInterval(S.timer);
   if (window.IngeBot) IngeBot.apagar();
 }
 $('avatar').onclick = () => $('btn-salir').click();
 $('btn-salir').onclick = async () => {
-  if (!await confirmar('Cerrar sesión', 'Vas a tener que volver a poner tu nombre y PIN en este celular.', 'Cerrar sesión')) return;
+  if (!await confirmar('Cerrar sesión', 'Para volver a entrar vas a tener que usar tu cuenta de Google de INGECO.', 'Cerrar sesión')) return;
   await desuscribirPush();
   await api('cerrar_sesion');
   cerrarSesionLocal(); mostrarVista('login'); location.hash = '';
@@ -320,8 +321,10 @@ async function refrescar(silencioso) {
   if (b.ok) { S.avisos = b.avisos; S.sinLeer = b.sin_leer || {}; S.totalSinLeer = b.total_sin_leer || 0; try { localStorage.setItem('ingeco_bandeja', JSON.stringify({ avisos: S.avisos, sinLeer: S.sinLeer, total: S.totalSinLeer })); } catch (e) { } }
   else if (b.offline && !(S.avisos || []).length) { try { const c = JSON.parse(localStorage.getItem('ingeco_bandeja') || 'null'); if (c) { S.avisos = c.avisos; S.sinLeer = c.sinLeer; S.totalSinLeer = c.total; } } catch (e) { } }
   pintarCampana();
+  const y = window.scrollY;   // se repinta solo cada 3 min: que no salte al principio mientras alguien lee
   if (!$('v-inicio').hidden) verInicio();
   if (!$('v-bandeja').hidden) verBandeja();
+  window.scrollTo(0, y);
   pintarOffline(!!b.offline, b.tipo_falla);
   if (!silencioso && b.offline) toast(b.error, 'mal');
   if (!$('v-desarrollo').hidden) verDesarrollo();
@@ -672,18 +675,31 @@ async function marcarLeido(a) {
   pintarCampana();
   await api('marcar_leido', { id: a.id }, { silencioso: true });
 }
+/** ¿La dirección es de un sistema propio? (el mismo sitio del módulo o los lugares donde INGECO publica) */
+function esDeIngeco(u, m) {
+  try {
+    const h = new URL(u, location.href).hostname;
+    let propio = ''; try { propio = new URL(m.url, location.href).hostname; } catch (e) { }
+    return h === propio || h === 'marcoskatz-cmd.github.io' || h === 'script.google.com' || /(^|\.)ingecosa\.com\.ar$/.test(h) || /\.vercel\.app$/.test(h);
+  } catch (e) { return false; }
+}
 async function abrirDestino(a) {
   const u = String(a.url_destino);
   if (u.startsWith('#')) return irA(u);
   const m = S.perfil.modulos.find(x => x.codigo === a.modulo);
-  if (!m) { window.open(u, '_blank'); return; }
+  // Lo que no es un sistema de INGECO (ej. un chat de WhatsApp) va en pestaña aparte: no se deja embeber ni lleva ticket.
+  if (!m || !esDeIngeco(u, m)) { if (!window.open(u, '_blank')) location.href = u; return; }
+  contarUso(m.codigo);
   registrarEntrada(m.codigo, 'aviso');
   const tk = await ticketPara(m.codigo); if (!tk) return;
   const urlConToken = x => urlConTicket(x, tk);
   if (m.tipo !== 'link' && !/script\.google\.com/.test(u)) {
     // Abrir el módulo embebido en la URL exacta del ítem.
     S.moduloActual = m; mostrarVista('modulo'); $('barra-titulo').textContent = m.nombre; $('btn-consultar').hidden = !m.responsable_celular;
-    $('modulo-frame').src = urlConToken(u); location.hash = '#modulo/' + encodeURIComponent(m.codigo);
+    $('modulo-frame').src = urlConToken(u);
+    // pushState y no location.hash: cambiar el hash dispara enrutar(), que volvía a abrir el módulo en su
+    // pantalla principal y pisaba la dirección exacta del aviso.
+    history.pushState(null, '', '#modulo/' + encodeURIComponent(m.codigo));
   } else location.href = urlConToken(u);
 }
 $('btn-todo-leido').onclick = async () => {
@@ -912,7 +928,7 @@ async function verFicha(legajo) {
         const x = await api('admin_revocar_lector', { legajo }); toast(x.ok ? 'Revocado' : x.error, x.ok ? 'ok' : 'mal'); cerrarModal(); verAdmin();
       };
       c.querySelector('#f-sesiones').onclick = async () => {
-        if (!await confirmar('Cerrar sesiones', 'Va a tener que volver a entrar con nombre y PIN en todos sus celulares.', 'Cerrar sesiones')) return;
+        if (!await confirmar('Cerrar sesiones', 'Va a tener que volver a entrar con su cuenta de Google en todos sus celulares.', 'Cerrar sesiones')) return;
         const x = await api('admin_cerrar_sesiones', { legajo }); toast(x.ok ? 'Sesiones cerradas' : x.error, x.ok ? 'ok' : 'mal'); cerrarModal();
       };
       c.querySelector('#f-baja').onclick = async () => {
