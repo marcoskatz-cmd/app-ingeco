@@ -411,10 +411,12 @@ function pintarEspera() {
 function pintarCifras() {
   if (!esCompu()) return;
   const p = S.perfil;
-  Tablero.traer(p.modulos.map(m => m.codigo)).then(cs => {
+  Tablero.traer(p.modulos.map(m => m.codigo), p.pase).then(d => {
     if (S.perfil !== p) return;   // cambió la persona o sus permisos: ya hay otro pedido en camino
+    const cs = Tablero.cifras(d.lista, d.clima, usoLocal()), abre = new Set(modulosDeInicio().filter(m => m.url).map(m => m.codigo));
     $('cifras').hidden = !cs.length;
-    $('cifras').innerHTML = cs.map(c => `<div><b>${esc(c.valor)}</b><span>${esc(c.rotulo)}</span></div>`).join('');
+    $('cifras').innerHTML = cs.map(c => { const adentro = `<b>${esc(c.valor)}</b><span>${esc(c.rotulo)}</span>`; return abre.has(c.sistema) ? `<button type="button" data-cod="${esc(c.sistema)}" title="Abrir ${esc(nombreModulo(c.sistema))}">${adentro}</button>` : `<div>${adentro}</div>`; }).join('');
+    $('cifras').querySelectorAll('button').forEach(b => b.onclick = () => irA('#modulo/' + encodeURIComponent(b.dataset.cod)));
   });
 }
 
