@@ -404,7 +404,7 @@ function pintarEspera() {
   if (n) { const a = (S.avisos || []).find(x => !x.leido); filas.push(['#bandeja', `${n} aviso${n > 1 ? 's' : ''} sin leer`, a ? a.titulo : 'Ver la bandeja']); }
   $('espera').innerHTML = S.avisos === null ? '<div class="skel" style="height:60px"></div>'
     : filas.length ? filas.map(([h, t, d]) => `<button type="button" class="feed-item nuevo" data-ir="${esc(h)}"><span class="pt"></span><div><b>${esc(t)}</b><small>${esc(d)}</small></div></button>`).join('')
-      : '<div class="al-dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><b>Estás al día</b><small>No tenés avisos sin leer</small></div></div>';
+      : '<div class="al-dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><b>Sin avisos nuevos</b><small>Ya leíste todo lo que llegó a la App</small></div></div>';
   $('espera').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irA(b.dataset.ir));
 }
 

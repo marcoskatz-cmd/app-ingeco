@@ -437,3 +437,11 @@ body.modo-lector .toast { bottom: 24px; }
   #tarjetas .marca { min-height: 34px; }
   #tarjetas .grupo:first-child, #tarjetas .grupo:last-child:nth-child(even):nth-child(n+4) { grid-column: 1 / -1; }
 }
+/* Pantallas bajas (notebooks): el menú entra entero, sin barra de desplazamiento. */
+@media (min-width: 900px) { .nav { scrollbar-width: none; } .nav::-webkit-scrollbar { display: none; } }
+@media (min-width: 900px) and (max-height: 800px) {
+  .nav { padding-block: 16px 10px; gap: 2px; }
+  .nav-logo { margin-bottom: 14px; }
+  .nav button { min-height: 38px; }
+  .nav-usados { margin: 8px 0; padding: 10px 0; }
+}
