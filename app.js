@@ -185,7 +185,7 @@ function mostrarVista(v) {
   $('btn-consultar').hidden = true;
   $('btn-refrescar').hidden = !['inicio', 'bandeja', 'lector', 'avisos'].includes(v);
   if (v !== 'modulo') { $('modulo-frame').src = 'about:blank'; S.moduloActual = null; }
-  const titulos = { inicio: 'INGECO', bandeja: 'Avisos', ayuda: 'Ayuda', admin: 'Administración', avisos: 'Enviar avisos', lector: 'Avisos INGECO', desarrollo: 'En desarrollo' };
+  const titulos = { inicio: 'Inicio', bandeja: 'Avisos', ayuda: 'Ayuda', admin: 'Administración', avisos: 'Enviar avisos', lector: 'Avisos INGECO', desarrollo: 'En desarrollo' };
   document.body.classList.toggle('modo-lector', v === 'lector');
   document.body.classList.toggle('en-inicio', v === 'inicio');
   document.body.classList.toggle('en-modulo', v === 'modulo');
@@ -195,6 +195,7 @@ function mostrarVista(v) {
   $('nav').hidden = v === 'lector' || lleno || (v === 'modulo' && !matchMedia('(min-width: 900px)').matches);
   if (S.perfil) { $('nav-enviar').hidden = !S.perfil.modulos.some(m => m.codigo === 'AVISOS'); $('nav-admin').hidden = !S.perfil.es_admin; $('nav-dev').hidden = !S.perfil.desarrollador; }
   document.querySelectorAll('#nav button').forEach(b => b.classList.toggle('activa', b.dataset.nav === '#' + v));
+  pintarMenuCompu();
   if (titulos[v]) $('barra-titulo').textContent = titulos[v];
   if (v === 'login') { $('login-error').textContent = ''; iniciarGoogle(); }
   window.scrollTo(0, 0);
@@ -231,7 +232,7 @@ function enrutar() {
 window.addEventListener('hashchange', enrutar);
 // Desde una app en desarrollo, la flecha vuelve a su pestaña.
 $('btn-volver').onclick = () => irA(S.moduloActual && S.moduloActual.etapa === 'desarrollo' ? '#desarrollo' : '#inicio');
-document.querySelectorAll('#nav button').forEach(b => b.onclick = () => { vibrar(); irA(b.dataset.nav); });
+document.querySelectorAll('#nav button[data-nav]').forEach(b => b.onclick = () => { vibrar(); irA(b.dataset.nav); });
 $('btn-refrescar').onclick = async () => { vibrar(); const b = $('btn-refrescar'); b.style.transform = 'rotate(360deg)'; b.style.transition = 'transform .5s'; setTimeout(() => { b.style.transition = ''; b.style.transform = ''; }, 500); if (S.token) await refrescar(false); else if (S.lectorToken) verLector(); };
 function vibrar() { try { if (navigator.vibrate) navigator.vibrate(8); } catch (e) { } }
 function pintarOffline(off, tipo) {
@@ -286,14 +287,14 @@ function guardarPerfil(r) {
   if (window.IngeBot) IngeBot.iniciar(S.perfil);
 }
 function cerrarSesionLocal() {
-  S.token = ''; S.perfil = null; S.avisos = [];
+  S.token = ''; S.perfil = null; S.avisos = []; S.pendAprobar = [];
   localStorage.removeItem('ingeco_token'); localStorage.removeItem('ingeco_perfil');
   clearInterval(S.timer);
   if (window.IngeBot) IngeBot.apagar();
 }
-$('avatar').onclick = () => $('btn-salir').click();
+$('avatar').onclick = $('nav-usuario').onclick = () => $('btn-salir').click();
 $('btn-salir').onclick = async () => {
-  if (!await confirmar('Cerrar sesión', 'Vas a tener que volver a poner tu nombre y PIN en este celular.', 'Cerrar sesión')) return;
+  if (!await confirmar('Cerrar sesión', 'Para volver a entrar vas a necesitar tu cuenta de Google de INGECO.', 'Cerrar sesión')) return;
   await desuscribirPush();
   await api('cerrar_sesion');
   cerrarSesionLocal(); mostrarVista('login'); location.hash = '';
@@ -379,8 +380,62 @@ const MARCAS = [
 ];
 const marcaDe = m => MARCAS.find(x => x.es(m));
 const SALUDO = () => { const h = new Date().getHours(); return h < 12 ? 'Buen día' : h < 19 ? 'Buenas tardes' : 'Buenas noches'; };
+const esCompu = () => matchMedia('(min-width: 900px)').matches;
+const usoLocal = () => { try { return JSON.parse(localStorage.getItem('ingeco_uso') || '{}') || {}; } catch (e) { return {}; } };
+const modulosDeInicio = () => S.perfil.modulos.filter(m => m.codigo !== 'ADMIN' && m.codigo !== 'AVISOS' && m.codigo !== 'BOT' && m.etapa !== 'desarrollo');
+
+/** Menú de la compu: sistemas más usados en este navegador y quién está conectado. */
+function pintarMenuCompu() {
+  if (!S.perfil) return;
+  const nombre = String(S.perfil.nombre_visible || '').trim();
+  $('nav-nombre').textContent = nombre;
+  $('nav-avatar').textContent = nombre.split(' ').map(x => x[0]).filter(Boolean).slice(0, 2).join('').toUpperCase();
+  const usados = Tablero.masUsados(modulosDeInicio(), usoLocal(), 4);
+  const abierto = S.moduloActual && S.moduloActual.codigo;
+  $('nav-usados').hidden = !usados.length;
+  $('nav-usados').innerHTML = '<small>Tus más usados</small>' + usados.map(m => `<button type="button" data-cod="${esc(m.codigo)}" class="${m.codigo === abierto ? 'activa' : ''}" title="${esc(m.nombre)}"><span class="ico ${colorDe(m)}">${iconoDe(m)}</span><span class="txt">${esc(m.nombre)}</span></button>`).join('');
+  $('nav-usados').querySelectorAll('button').forEach(b => b.onclick = () => irA('#modulo/' + encodeURIComponent(b.dataset.cod)));
+}
+
+/** "Te está esperando": avisos para aprobar y avisos sin leer. */
+function pintarEspera() {
+  const filas = [], pend = S.pendAprobar || [], n = S.totalSinLeer;
+  if (pend.length) filas.push(['#avisos/' + encodeURIComponent(pend[0].id), `${pend.length} aviso${pend.length > 1 ? 's' : ''} para aprobar`, `${pend[0].emisor}: ${pend[0].titulo}`]);
+  if (n) { const a = (S.avisos || []).find(x => !x.leido); filas.push(['#bandeja', `${n} aviso${n > 1 ? 's' : ''} sin leer`, a ? a.titulo : 'Ver la bandeja']); }
+  $('espera').innerHTML = S.avisos === null ? '<div class="skel" style="height:60px"></div>'
+    : filas.length ? filas.map(([h, t, d]) => `<button type="button" class="feed-item nuevo" data-ir="${esc(h)}"><span class="pt"></span><div><b>${esc(t)}</b><small>${esc(d)}</small></div></button>`).join('')
+      : '<div class="al-dia"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg><div><b>Estás al día</b><small>No tenés avisos sin leer</small></div></div>';
+  $('espera').querySelectorAll('[data-ir]').forEach(b => b.onclick = () => irA(b.dataset.ir));
+}
+
+function pintarCifras() {
+  if (!esCompu()) return;
+  Tablero.traer().then(cs => {
+    $('cifras').hidden = !cs.length;
+    $('cifras').innerHTML = cs.map(c => `<div><b>${esc(c.valor)}</b><span>${esc(c.rotulo)}</span></div>`).join('');
+  });
+}
+
+function filtrarSistemas() {
+  const mods = modulosDeInicio(), hallados = new Set(Tablero.filtrar(mods, $('buscar-sistema').value).map(m => m.codigo));
+  $('tarjetas').querySelectorAll('.tile').forEach(t => { t.hidden = !hallados.has(t.dataset.cod); });
+  $('tarjetas').querySelectorAll('.tiles').forEach(g => { const vacio = !g.querySelector('.tile:not([hidden])'); g.parentElement.hidden = vacio; });
+  $('sin-resultados').hidden = !mods.length || hallados.size > 0;
+}
+$('buscar-sistema').oninput = filtrarSistemas;
+$('buscar-sistema').onkeydown = e => {
+  if (e.key === 'Escape') { e.target.value = ''; filtrarSistemas(); }
+  if (e.key !== 'Enter' || !e.target.value.trim()) return;
+  const t = $('tarjetas').querySelector('.tile:not([hidden])');
+  if (t) { e.target.value = ''; filtrarSistemas(); t.click(); }
+};
+// Si la ventana pasa de angosta a ancha con el Inicio abierto, faltan las cifras.
+matchMedia('(min-width: 900px)').addEventListener('change', () => { if (S.perfil && !$('v-inicio').hidden) pintarCifras(); });
+
 function verInicio() {
   mostrarVista('inicio');
+  pintarEspera();
+  pintarCifras();
   const p = S.perfil;
   const nombre = String(p.nombre_visible || '').trim();
   $('saludo').textContent = SALUDO() + ', ' + nombre.split(' ')[0];
@@ -414,22 +469,25 @@ function verInicio() {
   const esAprobador = p.es_admin || p.modulos.some(m => m.codigo === 'AVISOS' && String(m.rol).toUpperCase() === 'APROBADOR');
   pend.hidden = true;
   if (esAprobador) api('com_listar', {}, { silencioso: true }).then(r => {
-    if (!r.ok || !r.pendientes.length) return;
+    if (!r.ok) return;
+    S.pendAprobar = r.pendientes; pintarEspera();
+    if (!r.pendientes.length) return;
     pend.hidden = false;
     pend.innerHTML = `<svg class="i" viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16zM13 7l4 4"/></svg><div><b>${r.pendientes.length} aviso${r.pendientes.length > 1 ? 's' : ''} para aprobar</b><br><small>${esc(r.pendientes[0].emisor)}: ${esc(r.pendientes[0].titulo)}</small></div><span style="margin-left:auto;font-size:1.3rem;opacity:.6">›</span>`;
     pend.onclick = () => irA('#avisos/' + encodeURIComponent(r.pendientes[0].id));
   });
   // Las apps en desarrollo no van en Inicio: viven en su pestaña hasta que pasan a oficial.
-  const mods = p.modulos.filter(m => m.codigo !== 'ADMIN' && m.codigo !== 'AVISOS' && m.codigo !== 'BOT' && m.etapa !== 'desarrollo');
+  const mods = modulosDeInicio();
   const grupos = [MARCAS[2], MARCAS[0], MARCAS[1]].map(mk => ({ mk, mods: mods.filter(m => marcaDe(m) === mk) })).filter(g => g.mods.length);
   $('tarjetas').innerHTML = grupos.map(g => `
-    <div class="marca ${g.mk.id}"><img src="${g.mk.logo}" alt="${esc(g.mk.nombre)}"></div>
+    <div class="grupo"><div class="marca ${g.mk.id}"><img src="${g.mk.logo}" alt="${esc(g.mk.nombre)}"></div>
     <div class="tiles ${g.mk.id}">${g.mods.map(m => `
       <button class="tile" data-cod="${esc(m.codigo)}" title="${esc(m.descripcion_corta || '')}">
         <span class="ico ${colorDe(m)}">${iconoDe(m)}${S.sinLeer[m.codigo] ? `<i class="badge">${S.sinLeer[m.codigo]}</i>` : ''}</span>
         <span class="lbl">${esc(m.nombre)}</span>
-      </button>`).join('')}</div>`).join('');
+      </button>`).join('')}</div></div>`).join('');
   $('sin-modulos').hidden = mods.length > 0 || p.es_admin;
+  filtrarSistemas();
   $('tarjetas').querySelectorAll('.tile').forEach(t => t.onclick = () => {
     vibrar();
     const m = p.modulos.find(x => x.codigo === t.dataset.cod);
