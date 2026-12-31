@@ -410,7 +410,9 @@ function pintarEspera() {
 
 function pintarCifras() {
   if (!esCompu()) return;
-  Tablero.traer().then(cs => {
+  const p = S.perfil;
+  Tablero.traer(p.modulos.map(m => m.codigo)).then(cs => {
+    if (S.perfil !== p) return;   // cambió la persona o sus permisos: ya hay otro pedido en camino
     $('cifras').hidden = !cs.length;
     $('cifras').innerHTML = cs.map(c => `<div><b>${esc(c.valor)}</b><span>${esc(c.rotulo)}</span></div>`).join('');
   });

@@ -10,6 +10,8 @@
 
 **Datos:** `/api/tv` (máquinas, obras, asfalto; ya es público para la TV) y Open-Meteo, solo en la compu y guardados 10 min. Si uno falla, su cifra no aparece; nunca se inventa un número. Día sin máquinas: se muestran las de los últimos 7 días, con ese rótulo. "Más usados" sale del registro local de cada navegador.
 
+**Permisos (pedido de Marcos, 31-dic):** cada cifra la ve solo quien tiene un sistema de donde sale: máquinas y obras → INGECOV, MANTENIMIENTO o TARJAS; asfalto → ASFALTO; el clima, todos.
+
 **Entrega 2 (aparte):** pedidos para autorizar de Compras en "Te está esperando".
 
 ## Plan

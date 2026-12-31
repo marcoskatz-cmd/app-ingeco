@@ -406,6 +406,7 @@ body.modo-lector .toast { bottom: 24px; }
   .buscar .i { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); width: 20px; height: 20px; color: var(--texto-2); pointer-events: none; }
   .buscar input { padding-left: 44px; background: #fff; color: var(--texto); border-color: transparent; }
   .cifras:not([hidden]) { display: grid !important; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-top: 22px; }
+  .cifras > div:only-child { max-width: 260px; }
   .cifras > div { background: rgba(255,255,255,.1); border-radius: 14px; padding: 14px 18px; }
   .cifras b { display: block; font-family: var(--display); font-size: 2.3rem; font-weight: 600; line-height: 1.05; font-variant-numeric: tabular-nums; }
   .cifras span { font-size: .92rem; color: rgba(255,255,255,.78); }
