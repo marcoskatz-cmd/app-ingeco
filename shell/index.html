@@ -13,7 +13,7 @@
 <link rel="icon" href="icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="ingeco.css?v=2">
-<link rel="stylesheet" href="styles.css?v=28">
+<link rel="stylesheet" href="styles.css?v=29">
 </head>
 <body>
 
@@ -47,10 +47,12 @@
       <div class="hero">
         <div class="hero-top">
           <div><div id="saludo" class="hola"></div><div id="fecha-hoy" class="fecha"></div></div>
+          <label class="buscar solo-compu"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><input id="buscar-sistema" type="search" placeholder="Buscar un sistema" aria-label="Buscar un sistema" autocomplete="off"></label>
           <div id="avatar" class="avatar" title="Cerrar sesión"></div>
         </div>
         <div id="hoy" class="hoy"></div>
         <div id="hero-acciones" class="hero-acciones"></div>
+        <div id="cifras" class="cifras solo-compu" hidden></div>
       </div>
       <div id="pend-aprobar" class="pend" hidden></div>
       <div id="banner-push" class="banner" hidden>
@@ -62,9 +64,17 @@
         <button id="btn-instalar" class="chico">Instalar</button>
         <button id="btn-cerrar-instalar" class="icono chico" aria-label="Cerrar"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </div>
+      <div class="inicio-cols">
+      <div class="col-sistemas">
       <div id="tarjetas"></div>
+      <p id="sin-resultados" class="vacio" hidden>Ningún sistema coincide con la búsqueda.</p>
       <p id="sin-modulos" class="vacio" hidden><svg class="i big" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Todavía no tenés sistemas asignados.<br>Pedile acceso a Marcos.</p>
+      </div>
+      <div class="col-lado">
+      <div class="solo-compu"><div class="seccion-t">Te está esperando</div><div id="espera" class="feed"></div></div>
       <div id="ultimos-wrap" hidden><div class="seccion-t">Últimos avisos</div><div id="ultimos" class="feed"></div></div>
+      </div>
+      </div>
       <button id="btn-salir" class="enlace">Cerrar sesión en este celular</button>
     </section>
 
@@ -206,8 +216,10 @@
     <button data-nav="#bandeja"><svg class="i" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0"/></svg>Avisos<span id="campana-n" class="badge" hidden></span><span id="campana-punto" class="punto" hidden></span></button>
     <button data-nav="#avisos" id="nav-enviar" hidden><svg class="i" viewBox="0 0 24 24"><path d="M3 11l18-7-7 18-2.5-7.5z"/></svg>Enviar</button>
     <button data-nav="#ayuda"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg>Ayuda</button>
+    <div id="nav-usados" class="nav-usados solo-compu" hidden></div>
     <button data-nav="#desarrollo" id="nav-dev" hidden><svg class="i" viewBox="0 0 24 24"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3M7.5 14h9"/></svg>Desarrollo</button>
     <button data-nav="#admin" id="nav-admin" hidden><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Admin</button>
+    <button id="nav-usuario" class="nav-usuario solo-compu" type="button" title="Cerrar sesión"><span id="nav-avatar" class="avatar"></span><span class="quien"><b id="nav-nombre"></b><small>Cerrar sesión</small></span></button>
   </nav>
 </div>
 
@@ -226,7 +238,8 @@
 
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="ingeco.js?v=2"></script>
-<script src="app.js?v=36"></script>
+<script src="tablero.js?v=1"></script>
+<script src="app.js?v=37"></script>
 <script src="ingebot.js?v=3"></script>
 </body>
 </html>

@@ -24,6 +24,15 @@
         "."
       ],
       "port": 8766
+    },
+    {
+      "name": "app-inicio-prueba",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "scripts/inicio-local.mjs",
+        "8850"
+      ],
+      "port": 8850
     }
   ]
 }
