@@ -19,3 +19,11 @@
 2. `index.html`, `styles.css`, `app.js`: estructura, estilo desde 900 px y enganche.
 3. Versiones `?v=` y caché del SW; `scripts/inicio-local.mjs` para verlo con un usuario de prueba.
 4. Verificar en 375, 1024, 1440 y 1920 px.
+
+## Cifras por sistema (31-dic-2026, pedido de Marcos: "siempre se puede mostrar algo")
+
+- Las calcula el servidor: `ingeco-plataforma/runtime/cifras.js`, por `POST /api/cifras {pase}` (misma función de Vercel que `/api/tv`). Verifica la firma del pase y manda solo lo de los sistemas que trae. Sin plata.
+- Una por sistema: Compras (órdenes esperando a Gerencia), Licitaciones (nuevas en 7 días; si no hay, abiertas), Expedientes (quietos más del umbral), Autovías (t colocadas en el mes, sin la mezcla provista), PAVIMAX (pedidos por entregar), Locales (libres), Asfalto (t del mes), Mantenimiento (services vencidos), máquinas y obras, Combustible (L del tanque Casares) y Presupuestador (borradores).
+- Las del mes muestran el último mes con datos cuando el mes recién empieza.
+- El Inicio muestra hasta cuatro, primero las de los sistemas que la persona más usa, más el clima. Tocar una abre su sistema.
+- Orden de publicación: plataforma y después shell. Si la plataforma no responde, queda solo el clima.

@@ -2,24 +2,22 @@
    Funciones puras (probadas en tests/tablero.test.mjs) + la lectura de datos. El dibujo lo hace app.js. */
 'use strict';
 const Tablero = (() => {
-  const URL_TV = 'https://ingeco-plataforma.vercel.app/api/tv';
+  const URL_CIFRAS = 'https://ingeco-plataforma.vercel.app/api/cifras';
   const URL_CLIMA = 'https://api.open-meteo.com/v1/forecast?latitude=-26.83&longitude=-65.2&current=temperature_2m&timezone=America%2FArgentina%2FTucuman';
-  const CLAVE = 'ingeco_tablero', DURA = 10 * 60 * 1000;
-  // De qué sistemas sale cada cifra: la ve quien tiene alguno habilitado. El clima es para todos.
-  const DE_MAQUINAS = ['INGECOV', 'MANTENIMIENTO', 'TARJAS'], DE_ASFALTO = ['ASFALTO'];
-  const tiene = (codigos, lista) => lista.some(c => codigos.includes(c));
+  const CLAVE = 'ingeco_tablero2', DURA = 10 * 60 * 1000;
+  const MAXIMO = 4;   // más el clima
   const esNum = v => typeof v === 'number' && isFinite(v);
   const fmt = n => Math.round(n).toLocaleString('es-AR');
   const llano = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  /** Cifras de la cabecera según los sistemas de la persona. Un dato que no llegó no se muestra. */
-  function cifras(tv, clima, codigos) {
-    const r = [], m = tiene(codigos, DE_MAQUINAS) && tv && tv.maquinas, a = tiene(codigos, DE_ASFALTO) && tv && tv.asfalto, t = clima && clima.current && clima.current.temperature_2m;
-    if (m && esNum(m.activas_hoy) && m.activas_hoy > 0) r.push({ valor: fmt(m.activas_hoy), rotulo: 'máquinas trabajando hoy' });
-    else if (m && esNum(m.activas_semana)) r.push({ valor: fmt(m.activas_semana), rotulo: 'máquinas activas en 7 días' });
-    if (m && esNum(m.obras_activas)) r.push({ valor: fmt(m.obras_activas), rotulo: 'obras con equipos' });
-    if (a && Array.isArray(a.serie) && a.serie.length) r.push({ valor: fmt(a.serie.slice(-7).reduce((s, d) => s + (Number(d.tn) || 0), 0)) + ' t', rotulo: 'asfalto en 7 días' });
-    if (esNum(t)) r.push({ valor: Math.round(t) + '°', rotulo: 'ahora en Tucumán' });
+  /** Cifras de la cabecera: una de cada sistema (primero los que la persona más usa); si sobra lugar, la segunda de alguno.
+      `lista` ya viene del servidor solo con los sistemas habilitados. Un dato que no llegó no se muestra. */
+  function cifras(lista, clima, uso) {
+    const orden = (lista || []).filter(c => esNum(c.valor)).map((c, i, l) => ({ c, i, vuelta: l.slice(0, i).filter(x => x.sistema === c.sistema).length, uso: uso[c.sistema] || 0 }));
+    orden.sort((a, b) => a.vuelta - b.vuelta || b.uso - a.uso || a.i - b.i);
+    const r = orden.slice(0, MAXIMO).map(({ c }) => ({ valor: fmt(c.valor) + (c.unidad ? ' ' + c.unidad : ''), rotulo: c.rotulo, sistema: c.sistema }));
+    const t = clima && clima.current && clima.current.temperature_2m;
+    if (esNum(t)) r.push({ valor: Math.round(t) + '°', rotulo: 'ahora en Tucumán', sistema: '' });
     return r;
   }
   /** Sistemas que contienen todas las palabras buscadas, sin importar tildes ni mayúsculas. */
@@ -30,22 +28,22 @@ const Tablero = (() => {
   function masUsados(mods, uso, n) {
     return mods.filter(m => m.url && uso[m.codigo] > 0).sort((a, b) => uso[b.codigo] - uso[a.codigo]).slice(0, n);
   }
-  async function pedir(url) {
+  async function pedir(url, cuerpo) {
     const c = new AbortController(), t = setTimeout(() => c.abort(), 15000);
-    try { const r = await fetch(url, { signal: c.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }
+    try { const r = await fetch(url, cuerpo ? { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(cuerpo), signal: c.signal } : { signal: c.signal }); return r.ok ? await r.json() : null; } catch (e) { return null; } finally { clearTimeout(t); }
   }
   const enCurso = {};
-  /** Cifras listas para mostrar; se guardan 10 minutos, y solo sirven para quien tiene los mismos permisos. */
-  function traer(codigos) {
-    const conTv = tiene(codigos, DE_MAQUINAS.concat(DE_ASFALTO));
-    const para = DE_MAQUINAS.concat(DE_ASFALTO).filter(c => codigos.includes(c)).join();
-    try { const g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g && g.para === para && Date.now() - g.t < DURA) return Promise.resolve(g.cifras); } catch (e) { }
-    if (!enCurso[para]) enCurso[para] = Promise.all([conTv ? pedir(URL_TV) : null, pedir(URL_CLIMA)]).then(([tv, clima]) => {
-      const c = cifras(tv, clima, codigos);
-      if ((tv || !conTv) && clima) try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), para, cifras: c })); } catch (e) { }
-      return c;
-    }).finally(() => { delete enCurso[para]; });
-    return enCurso[para];
+  /** Datos de la cabecera, 10 minutos guardados y solo para quien tiene los mismos permisos. El servidor decide qué manda según el pase. */
+  function traer(codigos, pase) {
+    const para = codigos.slice().sort().join();
+    try { const g = JSON.parse(localStorage.getItem(CLAVE) || 'null'); if (g && g.para === para && Date.now() - g.t < DURA) return Promise.resolve(g.datos); } catch (e) { }
+    const k = para + '|' + pase;
+    if (!enCurso[k]) enCurso[k] = Promise.all([pase ? pedir(URL_CIFRAS, { pase }) : null, pedir(URL_CLIMA)]).then(([r, clima]) => {
+      const datos = { lista: (r && r.cifras) || [], clima };
+      if (r && r.ok && !r.incompleto && clima) try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), para, datos })); } catch (e) { }
+      return datos;
+    }).finally(() => { delete enCurso[k]; });
+    return enCurso[k];
   }
   return { cifras, filtrar, masUsados, traer };
 })();
